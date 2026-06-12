@@ -2,7 +2,6 @@
 
 24/7 monitor for the Binance P2P USDT/UAH order book. It answers one question with data instead of gut feeling: **"when is the best time to convert?"**
 
-![Dashboard](docs/screenshot.png)
 
 ## What it does
 
