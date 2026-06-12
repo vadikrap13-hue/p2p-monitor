@@ -2,6 +2,13 @@ import os
 
 TELEGRAM_TOKEN = os.environ.get("P2P_BOT_TOKEN", "")
 
+# Comma-separated Telegram user IDs allowed to use the bot.
+# Empty = open to anyone who finds the bot (not recommended).
+# Find your ID by messaging @userinfobot.
+ALLOWED_USER_IDS = [
+    int(x) for x in os.environ.get("P2P_ALLOWED_USER_IDS", "").split(",") if x.strip()
+]
+
 ALLOWED_BANKS = [
     "MonoBank",
     "PUMB",

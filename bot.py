@@ -4,7 +4,7 @@ from datetime import datetime
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
-from config import TELEGRAM_TOKEN, TOP_N
+from config import TELEGRAM_TOKEN, TOP_N, ALLOWED_USER_IDS
 from storage import init_db
 from stats import (
     get_best_now,
@@ -18,6 +18,17 @@ from stats import (
 logger = logging.getLogger(__name__)
 
 DAYS_UA = ["Понеділок", "Вівторок", "Середа", "Четвер", "П'ятниця", "Субота", "Неділя"]
+
+
+def restricted(handler):
+    """Reject commands from users outside ALLOWED_USER_IDS (if configured)."""
+    async def wrapper(update: Update, context: ContextTypes.DEFAULT_TYPE):
+        user = update.effective_user
+        if ALLOWED_USER_IDS and (not user or user.id not in ALLOWED_USER_IDS):
+            logger.warning("Rejected command from unauthorized user id=%s", user.id if user else "?")
+            return
+        return await handler(update, context)
+    return wrapper
 
 
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -203,12 +214,12 @@ def create_app():
 
     app = Application.builder().token(TELEGRAM_TOKEN).connect_timeout(30).read_timeout(30).write_timeout(30).build()
 
-    app.add_handler(CommandHandler("start", cmd_start))
-    app.add_handler(CommandHandler("best", cmd_best))
-    app.add_handler(CommandHandler("top", cmd_top))
-    app.add_handler(CommandHandler("hour", cmd_hour))
-    app.add_handler(CommandHandler("today", cmd_today))
-    app.add_handler(CommandHandler("stats", cmd_stats))
-    app.add_handler(CommandHandler("recommend", cmd_recommend))
+    app.add_handler(CommandHandler("start", restricted(cmd_start)))
+    app.add_handler(CommandHandler("best", restricted(cmd_best)))
+    app.add_handler(CommandHandler("top", restricted(cmd_top)))
+    app.add_handler(CommandHandler("hour", restricted(cmd_hour)))
+    app.add_handler(CommandHandler("today", restricted(cmd_today)))
+    app.add_handler(CommandHandler("stats", restricted(cmd_stats)))
+    app.add_handler(CommandHandler("recommend", restricted(cmd_recommend)))
 
     return app

@@ -32,8 +32,12 @@ Single async process, no external services beyond Telegram. Runs unattended as a
 ```bash
 pip install -r requirements.txt
 export P2P_BOT_TOKEN="your-telegram-bot-token"
+export P2P_ALLOWED_USER_IDS="123456789"   # your Telegram user ID (ask @userinfobot)
 python main.py
 ```
+
+`P2P_ALLOWED_USER_IDS` locks the bot to specific Telegram accounts — without it,
+anyone who discovers the bot can query it.
 
 Tune `config.py` for your banks, amount range, and filter patterns. The defaults target UAH offers from major Ukrainian banks.
 
