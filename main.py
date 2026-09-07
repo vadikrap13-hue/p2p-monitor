@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
-from config import SCRAPE_INTERVAL_MINUTES
+from config import SCRAPE_INTERVAL_MINUTES, TELEGRAM_TOKEN
 from p2p_client import fetch_ads
 from filter import apply as filter_offers
 from storage import init_db, save_snapshot
@@ -85,10 +85,29 @@ async def main():
         SCRAPE_INTERVAL_MINUTES,
     )
 
-    app = create_app()
+    # The collector is the part that cannot be recovered later: a minute not
+    # polled is gone for good, while the Telegram interface can be restored at
+    # any time. So a missing or broken token degrades the service to
+    # collector-only instead of stopping it.
+    #
+    # This must never fall back to some other service's token. It did: the
+    # default here was the WoW tracker's bot, so both processes polled
+    # getUpdates for one bot and each stole half the other's updates.
+    app = create_app() if TELEGRAM_TOKEN.strip() else None
     if app is None:
-        logger.error("Bot creation failed. Fix token and restart.")
-        scheduler.shutdown()
+        logger.warning(
+            "No P2P_BOT_TOKEN configured - running collector only, without the "
+            "Telegram bot. Set P2P_BOT_TOKEN to a bot of this service's own "
+            "and restart to enable it."
+        )
+        try:
+            while True:
+                await asyncio.sleep(3600)
+        except (asyncio.CancelledError, KeyboardInterrupt):
+            pass
+        finally:
+            logger.info("Shutting down...")
+            scheduler.shutdown()
         return
 
     logger.info("Starting Telegram bot...")
