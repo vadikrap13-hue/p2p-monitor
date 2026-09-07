@@ -1,6 +1,7 @@
 import sqlite3
 import os
 import logging
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -160,13 +161,40 @@ def update_daily_pattern(day_of_week, hour, best_price):
         conn.close()
 
 
+def _as_utc_iso(value):
+    """Normalise a boundary to the spelling `snapshots.ts` actually uses.
+
+    `ts` is TEXT holding UTC ISO timestamps (main.py writes
+    datetime.now(timezone.utc).isoformat()), so `ts >= ?` is a *string*
+    comparison. A boundary carrying any other UTC offset names the right instant
+    and still compares wrongly: "2026-09-07T09:00:00+03:00" sorts above
+    "2026-09-07T07:00:50+00:00" although it is two hours earlier. That silently
+    empties every window, which is exactly how the hourly aggregation stopped
+    writing rows for three months while reporting success.
+
+    Compare instants, not spellings: convert here, at the storage boundary, so
+    no caller has to remember. A naive string is taken as UTC. Anything
+    unparseable is passed through unchanged rather than raising, so an odd
+    caller degrades to the old behaviour instead of taking the service down.
+    """
+    if not isinstance(value, str):
+        return value
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return value
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
 def get_snapshots_since(since_iso):
     conn = _connect()
     try:
         cursor = conn.cursor()
         cursor.execute(
             "SELECT * FROM snapshots WHERE ts >= ? ORDER BY ts ASC, rank ASC",
-            (since_iso,),
+            (_as_utc_iso(since_iso),),
         )
         return [dict(r) for r in cursor.fetchall()]
     finally:

@@ -26,9 +26,15 @@ def aggregate_hour():
 
     rows = get_snapshots_since(one_hour_ago)
     if not rows:
+        # Keep the promise this branch has always logged. Before, it announced
+        # the fallback and then fell through to `if rows:` - which is false
+        # here - so the hour was skipped in silence and left a permanent hole
+        # in the series.
         ts, offers = get_latest_snapshot()
         if offers:
-            logger.warning("No data in last hour for %s, using latest", hour_start_iso)
+            logger.warning("No data in last hour for %s, using latest snapshot %s",
+                           hour_start_iso, ts)
+            rows = offers
         else:
             logger.warning("No data to aggregate for %s", hour_start_iso)
             return

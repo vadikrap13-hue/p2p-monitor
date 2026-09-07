@@ -10,7 +10,14 @@ import os
 from datetime import datetime, timedelta
 import zoneinfo
 
-DB_PATH = "/mnt/f/p2p-monitor-bot/data/p2p_data.db"
+# Resolve next to this file, the way storage.py does. A hard-coded absolute
+# path survives a host migration by pointing at a machine that no longer
+# holds the database - and this script then reports "not found" and exits 0,
+# so the recovery tool looks like it ran.
+DB_PATH = os.environ.get(
+    "P2P_DB_PATH",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "p2p_data.db"),
+)
 KYIV_TZ = zoneinfo.ZoneInfo("Europe/Kyiv")
 
 
@@ -121,8 +128,10 @@ def backfill(conn, snapshots):
 
 def main():
     if not os.path.exists(DB_PATH):
+        # Exit non-zero: a recovery tool that cannot find the database has
+        # failed, and must not be mistaken for one that had nothing to do.
         print(f"❌ База не знайдена: {DB_PATH}")
-        return
+        raise SystemExit(1)
 
     conn = connect()
     snapshots = get_all_snapshots(conn)
